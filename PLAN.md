@@ -44,10 +44,11 @@ First launch: language, location, calculation method (no default, so it must be 
 **Detection:** in sujood your head covers the proximity sensor; when you rise it clears.
 
 ```
-CLEAR --covered 0.5s--> SAJDA --clear 1s--> CLEAR   (+1 sajda)
+CLEAR --covered 0.5s--> SAJDA --clear 0.7s--> CLEAR   (+1 sajda)
 2 sajdas = 1 rak'ah completed
 ```
 
+- A sajda counts when you rise, so the number never changes while you're still down.
 - The delays stop a hand passing over, or a small head shift, from counting as an extra sajda. The numbers are starting guesses, to be tuned on a real phone.
 - The screen shows the rak'ah you are **in**, so it moves to 2 after the second sajda of rak'ah 1. After the last sajda it shows "final" instead of a number that doesn't exist.
 - Rak'ah targets: 2/4/4/3/4, with a travel switch that makes the 4s into 2s.
@@ -70,6 +71,8 @@ A 10-second **sensor test** picks the mode and shows where to place the phone. N
 - Status is one of: **on time**, **made up late**, **missed**, **exempt**, or not logged yet.
 - **Unlogged becomes missed** once the prayer's time ends, and goes onto what you owe. Counting starts from the first prayer after setup, never earlier.
 - These are marked "added automatically". After time away, Today shows "12 prayers were added as missed" with a quick way to fix them all at once.
+- After more than 30 days away, the app asks what happened instead of adding hundreds of misses.
+- **Exempt mode** in Settings marks passing prayers exempt instead of missed.
 - The app catches up whenever it opens, so this doesn't depend on a background job. Running it twice never adds a prayer twice.
 - "Missed" adds one to qada. Changing it back removes that one.
 - A day starts at Fajr, so Isha prayed after 12 am counts for the right day.
@@ -89,10 +92,11 @@ A 10-second **sensor test** picks the mode and shows where to place the phone. N
 
 - Calculated on the phone with [Adhan](https://github.com/batoulapps/adhan-kotlin) (`adhan2:0.0.7`).
 - **No default method.** The user picks Jafari or one of Adhan's built-in methods at first launch, and can change it in Settings. A change applies from then on and never rewrites past days.
-- Adhan has no Jafari preset, and its Maghrib is plain sunset. We add a thin wrapper with Fajr 16°, Maghrib 4°, Isha 14°. **Verify these angles and the results against a published timetable before release.**
-- When each prayer's time ends (used to mark a prayer missed): Fajr at sunrise, Dhuhr and Asr at sunset, Maghrib and Isha at religious midnight. These follow the chosen method. Get them checked by someone qualified.
+- Adhan has no Jafari preset, and its Maghrib is plain sunset. We add a thin wrapper with Fajr 16°, Maghrib 4°, Isha 14°. Automated tests compare five methods in two cities, summer and winter, with [Aladhan](https://aladhan.com/prayer-times-api), a separate calculator; all are within 2 minutes. Still worth checking against your local timetable.
+- Far north, where twilight or even night can disappear, times use the angle-based rule and the nearest latitude with a normal day.
+- When each prayer's time ends (used to mark a prayer missed): Fajr at sunrise, Dhuhr and Asr at sunset, Maghrib and Isha at religious midnight. Non-Jafari methods: Dhuhr ends at Asr, Maghrib at Isha, and Isha at Fajr. Asr can be logged from Dhuhr, and Isha from Maghrib, for people who combine them. Get them checked by someone qualified.
 - Location: approximate, read once, or typed in by city. Stored only on the phone.
-- Two optional reminders per prayer: when it starts, and before it ends if still unlogged.
+- Two optional reminders: when a prayer starts, and before it ends if still unlogged. Setup offers both; they're off until chosen.
 - Android 14+ [denies exact alarms by default](https://developer.android.com/about/versions/14/changes/schedule-exact-alarms). Ask only when reminders are turned on; if refused, use approximate alarms. Reschedule after reboot, time change or timezone change.
 
 ## 5. Export and import
@@ -124,7 +128,7 @@ A 10-second **sensor test** picks the mode and shows where to place the phone. N
 
 ## Technical design
 
-- Kotlin, Jetpack Compose (Material 3), Room for data, DataStore for settings, WorkManager for weekly backups.
+- Kotlin, Jetpack Compose (Material 3), Room for data. Settings use Android's built-in SharedPreferences and weekly backups its JobScheduler, so there are fewer libraries to keep up to date.
 - minSdk 26, targetSdk 36 (also [Play's minimum for new apps](https://support.google.com/googleplay/android-developer/answer/11926878?hl=en), if it ever goes public).
 - One Gradle module, no dependency-injection framework. The app is too small to need more.
 - No internet permission, which makes "your data stays on your phone" provable.
@@ -132,7 +136,7 @@ A 10-second **sensor test** picks the mode and shows where to place the phone. N
 ```
 domain/    pure Kotlin, no Android: SajdaDetector, StreakCalculator,
            QadaLedger, PrayerTimesProvider
-data/      Room, DataStore, backup
+data/      Room, settings, backup, cities, location
 sensor/    proximity, light and tap inputs feeding SajdaDetector
 reminders/ alarms, notifications, boot receiver
 ui/        today, counter, qada, history, settings, onboarding
@@ -142,8 +146,8 @@ Two tables:
 
 | Table | Columns |
 |---|---|
-| `prayer_log` | date + prayer (key), status, automatic, shortened, logged_at |
-| `qada_entry` | id, prayer, change (+/−), reason (starting / missed / made up / correction), source_date, shortened, created_at |
+| `prayer_log` | day + prayer (key), status, automatic, shortened, logged_at |
+| `qada_entry` | id, prayer, change (+/−), reason (starting / missed / made up / correction), source_day, shortened, created_at |
 
 Owed is always the sum of `qada_entry`, never a separately stored number, so the two can't drift apart.
 
@@ -155,22 +159,21 @@ Owed is always the sum of `qada_entry`, never a separately stored number, so the
 - **The real signing key stays out of the repo**, in GitHub's encrypted secrets, with a copy kept somewhere safe by the owner. Android only accepts updates signed with the same key, so losing it means everyone has to uninstall and reinstall.
 - No update check inside the app, since it has no internet permission. Friends get new versions from the Releases page.
 
-## Build order
+## Status
 
-| # | Step | Done when |
+| # | Step | State |
 |---|---|---|
-| 1 | **Counter prototype:** project setup, GitHub builds, detector with all three inputs, sensor test, raw sensor log, bare counter screen | 10 real prayers in a row counted correctly on a Xiaomi phone |
-| 2 | **Log and streak:** database, Today, History | Log, edit and streak survive an app restart |
-| 3 | **Qada:** setup, ledger, screen, link to counter | Missed → owed → made up → undo all add up |
-| 4 | **Times and reminders** | Times match a published timetable within 2 minutes; reminders survive a reboot |
-| 5 | **Polish:** onboarding, Arabic right-to-left, patterns, dark mode, export, import, automatic backup | Full run-through in both languages; backup restores on a clean install |
-| 6 | **Share:** icon, signed APK | Installs on friends' phones, and a newer APK updates it without losing data |
-
-The counter goes first because it's the only part that might not work. If no sensor mode works on the test phone, we find out before building everything else around it.
+| 1 | Counter | Built. Works with simulated sensors. **Still needs 10 real prayers counted correctly on a Xiaomi phone.** |
+| 2 | Log and streaks | Built and tested |
+| 3 | Qada | Built and tested |
+| 4 | Times and reminders | Built and tested. Needs an overnight check on a Xiaomi and an Oppo or Huawei. |
+| 5 | Arabic, dark mode, export and import | Built and tested. Arabic wording needs a read-through by a native speaker. |
+| 6 | Release | Workflow ready. Needs the owner's signing key. |
 
 ## Testing
 
 - **Automated:** detector fed with recorded sensor traces (normal, fast, fidgety, hand passing over); automatic misses, streak and ledger edge cases (a week away, after midnight, exempt, travel, edits); prayer times against a timetable; backup round trip, damaged and newer-version files, an import that fails halfway, importing an old backup.
+- **On GitHub:** every push also runs the APK on Android 8 and Android 16 emulators, moves the simulated proximity sensor, and presses 800 random buttons.
 - **By hand:** counter accuracy on real phones, and reminders left overnight on a Xiaomi and one Oppo or Huawei. An emulator can't tell us this.
 
 ## Decisions

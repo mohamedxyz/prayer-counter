@@ -1,0 +1,11 @@
+.gradle/
+build/
+.idea/
+*.iml
+local.properties
+.DS_Store
+.kotlin/
+# Never commit the real signing key. signing/dev.keystore is a throwaway for test builds.
+*.jks
+*.keystore
+!signing/dev.keystore

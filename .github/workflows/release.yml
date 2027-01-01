@@ -1,0 +1,53 @@
+name: Release
+
+# Run it from the Actions tab, or push a tag such as v1.0.0.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the version and signing key
+        env:
+          KEY: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          version=$(sed -n 's/^appVersionName=//p' gradle.properties)
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match appVersionName=$version in gradle.properties"; exit 1
+          fi
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "::error::v$version is already released. Raise appVersionName and appVersionCode first."; exit 1
+          fi
+          if [[ -z "$KEY" || -z "$PASSWORD" ]]; then
+            echo "::error::Add the RELEASE_KEYSTORE_BASE64 and RELEASE_KEYSTORE_PASSWORD secrets first. See README."; exit 1
+          fi
+          printf '%s' "$KEY" | base64 --decode --ignore-garbage > "$RUNNER_TEMP/release.keystore"
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Test and build
+        env:
+          RELEASE_KEYSTORE_FILE: ${{ runner.temp }}/release.keystore
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: prayer-counter
+        run: ./gradlew testDebugUnitTest lintDebug assembleRelease
+      - name: Publish
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk "prayer-counter-$VERSION.apk"
+          "$(ls -d "$ANDROID_HOME"/build-tools/*/ | tail -1)apksigner" verify --print-certs "prayer-counter-$VERSION.apk"
+          gh release create "v$VERSION" "prayer-counter-$VERSION.apk" --target "$GITHUB_SHA" \
+            --title "Prayer Counter $VERSION" --generate-notes
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore"

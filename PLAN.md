@@ -19,7 +19,7 @@ Reference: [Haqibat Almomen](https://apps.apple.com/us/app/id935681991?l=ar). It
 
 | Screen | What it does |
 |---|---|
-| **Today** (home) | Five prayers with times and status, next prayer, a streak per prayer, prayers owed. Tap a prayer to log it. |
+| **Today** (home) | Day circle: five prayers around a ring, countdown to the next one in the middle. Below it, prayers owed and "Start counter". |
 | **Counter** | Pick a prayer, place the phone, pray. Huge rak'ah number, small sajda indicator, nothing else. |
 | **Qada** | Amount owed per prayer, "made one up" buttons, daily goal, estimated finish date. |
 | **History** | Month calendar. Tap any day to fix it. |
@@ -28,6 +28,16 @@ Reference: [Haqibat Almomen](https://apps.apple.com/us/app/id935681991?l=ar). It
 First launch: language, location, calculation method (no default, so it must be picked), then "do you owe prayers already?" (skippable).
 
 **Look:** traditional Islamic. Deep green and gold, geometric patterns on headers and cards, drawn by us so there's no borrowed art. The counter screen drops the patterns: near-black with a gold number, so nothing distracts you.
+
+**Day circle details**
+
+- Prayers run clockwise: Fajr left, Dhuhr top, Asr right, Maghrib lower right, Isha lower left. Same order in Arabic, like a clock face.
+- Each prayer shows its name, time, status and streak. The ring fills as the day passes.
+- Tap targets are at least 56dp, and the label counts as part of the target. Tap to log on time; hold for the other statuses. Undo either way.
+- Status uses a shape as well as a colour, so it's readable if you're colour-blind. Screen readers get the prayers as a plain ordered list.
+- On small screens or with very large text, it falls back to a simple list.
+
+**Digits** follow the app language (٣ in Arabic, 3 in English), with a switch in Settings.
 
 ## 1. Rak'ah counter
 
@@ -83,9 +93,28 @@ A 10-second **sensor test** picks the mode and shows where to place the phone. N
 - Two optional reminders per prayer: when it starts, and before it ends if still unlogged.
 - Android 14+ [denies exact alarms by default](https://developer.android.com/about/versions/14/changes/schedule-exact-alarms). Ask only when reminders are turned on; if refused, use approximate alarms. Reschedule after reboot, time change or timezone change.
 
+## 5. Export and import
+
+**Export**
+- One versioned JSON file holding the log, qada and settings. Save it or share it through Android's normal menus.
+- Saved location is left out, since these files get sent around. The app asks for it again after an import.
+- The file isn't encrypted, and the export screen says so.
+
+**Automatic backup**
+- Pick a folder once; the app saves a copy there weekly and keeps the last 4.
+- Settings shows the date of the last good backup. If the folder disappears or a save fails, the app says so.
+- A folder on the phone doesn't help if the phone is lost, so the app suggests sharing a copy somewhere else now and then.
+
+**Import replaces everything**
+1. Check the file fully first. A damaged file, or one from a newer app version, changes nothing.
+2. Show both sides: "Phone: 210 days, 142 owed. Backup: 180 days, 150 owed."
+3. Save a safety copy of what's on the phone, then replace it all in one go. If anything fails, the old data stays.
+4. Offer "undo import", which restores the safety copy.
+5. Days between the backup and today are **not** marked missed automatically. The app shows them and asks, otherwise an old backup would add weeks of fake debt.
+
 ## Technical design
 
-- Kotlin, Jetpack Compose (Material 3), Room for data, DataStore for settings.
+- Kotlin, Jetpack Compose (Material 3), Room for data, DataStore for settings, WorkManager for weekly backups.
 - minSdk 26, targetSdk 36 (also [Play's minimum for new apps](https://support.google.com/googleplay/android-developer/answer/11926878?hl=en), if it ever goes public).
 - One Gradle module, no dependency-injection framework. The app is too small to need more.
 - No internet permission, which makes "your data stays on your phone" provable.
@@ -116,14 +145,14 @@ Owed is always the sum of `qada_entry`, never a separately stored number, so the
 | 2 | **Log and streak:** database, Today, History | Log, edit and streak survive an app restart |
 | 3 | **Qada:** setup, ledger, screen, link to counter | Missed → owed → made up → undo all add up |
 | 4 | **Times and reminders** | Times match a published timetable within 2 minutes; reminders survive a reboot |
-| 5 | **Polish:** onboarding, Arabic right-to-left, patterns, dark mode, backup | Full run-through in both languages; backup restores on a clean install |
+| 5 | **Polish:** onboarding, Arabic right-to-left, patterns, dark mode, export, import, automatic backup | Full run-through in both languages; backup restores on a clean install |
 | 6 | **Share:** icon, signed APK | Installs on friends' phones, and a newer APK updates it without losing data |
 
 The counter goes first because it's the only part that might not work. If proximity fails on your phone, we find out before building everything else around it.
 
 ## Testing
 
-- **Automated:** detector fed with recorded sensor traces (normal, fast, fidgety, hand passing over); automatic misses, streak and ledger edge cases (a week away, after midnight, exempt, travel, edits); prayer times against a timetable; backup round trip.
+- **Automated:** detector fed with recorded sensor traces (normal, fast, fidgety, hand passing over); automatic misses, streak and ledger edge cases (a week away, after midnight, exempt, travel, edits); prayer times against a timetable; backup round trip, damaged and newer-version files, an import that fails halfway, importing an old backup.
 - **By hand:** counter accuracy on real phones. An emulator can't tell us this.
 
 ## Decisions
@@ -134,5 +163,7 @@ The counter goes first because it's the only part that might not work. If proxim
 - Unlogged prayers count as missed automatically.
 - Counter vibrates once, entering the final rak'ah. Logging takes one tap to confirm.
 - Old debt can be typed in exactly or estimated.
-- Green and gold traditional look.
+- Green and gold traditional look, with a day circle as home.
+- Digits follow the language, with a switch.
+- Backup file plus weekly automatic copies. Importing replaces everything.
 - Arabic and English from day one.

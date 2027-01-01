@@ -28,7 +28,7 @@ class SensorTest(context: Context, private val trace: SensorTrace) {
         trace.clear()
         var near = false
         var proximityCovers = 0
-        val samples = mutableListOf<Float>()
+        var normalLux = 0f
         var light: LightClassifier? = null
         var lightCovers = 0
         var lux = 0f
@@ -47,9 +47,7 @@ class SensorTest(context: Context, private val trace: SensorTrace) {
                     trace.add(time, "light", value)
                     lux = value
                     val classifier = light
-                    if (classifier == null) {
-                        samples += value
-                    } else {
+                    if (classifier != null) {
                         val before = classifier.covered
                         if (classifier.update(value) && !before) lightCovers++
                     }
@@ -68,13 +66,14 @@ class SensorTest(context: Context, private val trace: SensorTrace) {
                 delay(100)
                 elapsed = SystemClock.elapsedRealtime() - start
                 if (elapsed >= SETTLE_MS && light == null) {
-                    light = LightClassifier(samples.sorted().getOrNull(samples.size / 2) ?: lux)
+                    normalLux = lux
+                    light = LightClassifier(lux)
                 }
             }
         } finally {
             sensors.unregisterListener(listener)
         }
-        val bright = (samples.sorted().getOrNull(samples.size / 2) ?: 0f) >= LightClassifier.MIN_LUX
+        val bright = normalLux >= LightClassifier.MIN_LUX
         return SensorTestResult(
             proximityCovers, lightCovers, bright, choose(proximityCovers, lightCovers, bright),
         )

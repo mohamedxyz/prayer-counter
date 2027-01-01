@@ -115,8 +115,10 @@ class DeviceTest {
     @Test fun `light sensor counts, and falls back to tapping in the dark`() {
         val light = addSensor(Sensor.TYPE_LIGHT, 10_000f)
         app.counter.start(SensorMode.LIGHT, 2, vibrateFinal = false)
-        repeat(6) { send(light, 120f); elapse(1_000) }
-        elapse(5_000)
+        // Shadowed while the phone is put down, then one reading once the hand is gone.
+        repeat(4) { send(light, 20f); elapse(1_000) }
+        send(light, 120f)
+        elapse(7_000)
         assertEquals(SensorMode.LIGHT, app.counter.flow.value!!.mode)
         repeat(4) { sajda(light, 30f, 118f) }
         assertTrue(app.counter.flow.value!!.count.finished)

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -161,7 +160,7 @@ private fun DayCell(state: UiState, date: LocalDate, selected: Boolean, modifier
                 contentDescription = description
                 if (enabled) onClick { onPick(); true }
             }
-            .height(52.dp).padding(top = 6.dp),
+            .heightIn(min = 52.dp).padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
@@ -169,7 +168,7 @@ private fun DayCell(state: UiState, date: LocalDate, selected: Boolean, modifier
             color = scheme.onSurface.copy(alpha = if (enabled) 1f else 0.35f),
             style = MaterialTheme.typography.bodyMedium,
         )
-        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(1.5.dp)) {
             statuses.forEach { Mark(it) }
         }
     }
@@ -179,7 +178,7 @@ private fun DayCell(state: UiState, date: LocalDate, selected: Boolean, modifier
 @Composable
 private fun Mark(status: Status?, modifier: Modifier = Modifier) {
     val color = if (status == null) MaterialTheme.colorScheme.outlineVariant else status.color()
-    Canvas(modifier.size(6.dp)) {
+    Canvas(modifier.size(5.dp)) {
         val line = 1.5.dp.toPx()
         when (status) {
             Status.ON_TIME -> drawCircle(color)

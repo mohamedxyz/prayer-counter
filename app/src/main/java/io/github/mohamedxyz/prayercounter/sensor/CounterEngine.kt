@@ -38,7 +38,7 @@ class CounterEngine(private val context: Context) {
 
     private var detector = SajdaDetector()
     private var light: LightClassifier? = null
-    private val lightSamples = mutableListOf<Float>()
+    private var lux = 0f
     private var covered = false
     private var startedAt = 0L
     private var lastTap = 0L
@@ -56,7 +56,8 @@ class CounterEngine(private val context: Context) {
                 Sensor.TYPE_LIGHT -> {
                     trace.add(elapsed(), "light", value)
                     val classifier = light
-                    if (classifier == null) lightSamples += value else covered = classifier.update(value)
+                    lux = value
+                    if (classifier != null) covered = classifier.update(value)
                 }
             }
         }
@@ -85,7 +86,7 @@ class CounterEngine(private val context: Context) {
         vibrate = vibrateFinal
         detector = SajdaDetector()
         light = null
-        lightSamples.clear()
+        lux = 0f
         covered = false
         lastTap = 0
         trace.clear()
@@ -108,12 +109,12 @@ class CounterEngine(private val context: Context) {
     private fun finishGettingReady() {
         state.update { it?.copy(getReady = 0) }
         if (state.value?.mode != SensorMode.LIGHT) return
-        // The last second, when the phone is on the mat and the hand is gone.
-        val baseline = lightSamples.takeLast(5).sorted().let { it.getOrNull(it.size / 2) } ?: 0f
-        if (baseline < LightClassifier.MIN_LUX) {
+        // Sensors only report changes, so the latest reading is the light right now. Earlier ones
+        // may include the shadow of the hand that put the phone down.
+        if (lux < LightClassifier.MIN_LUX) {
             state.update { it?.copy(mode = SensorMode.TAP) }
         } else {
-            light = LightClassifier(baseline)
+            light = LightClassifier(lux)
         }
     }
 

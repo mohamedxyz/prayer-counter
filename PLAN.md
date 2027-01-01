@@ -1,0 +1,128 @@
+# Prayer Counter: build plan
+
+An offline Android app that does two jobs well:
+
+1. **Counts rak'ahs while you pray.** Phone sits in front of your sujood spot and counts sajdas and rak'ahs by itself.
+2. **Tracks your prayers.** Log the five daily prayers, keep a streak, and work down the prayers you owe (qada).
+
+The link between them: finish a counted prayer, tap once, and it's logged.
+
+Reference: [Haqibat Almomen](https://apps.apple.com/us/app/id935681991?l=ar). Its listing describes the same phone-at-sujood counter, but no missed-prayer tracker. We copy the idea, not its design, name, text or assets.
+
+## Scope
+
+**In v1:** rak'ah counter, daily log, streak, qada tracker, prayer times, reminders, Arabic and English, backup file.
+
+**Not in v1:** Quran, duas, qibla, adhan audio, accounts, cloud sync, ads, fasting qada, widget. The widget is the first candidate for v1.1.
+
+## Screens
+
+| Screen | What it does |
+|---|---|
+| **Today** (home) | Five prayers with times and status, next prayer, streak, prayers owed. Tap a prayer to log it. |
+| **Counter** | Pick a prayer, place the phone, pray. Huge rak'ah number, small sajda indicator, nothing else. |
+| **Qada** | Amount owed per prayer, "made one up" buttons, daily goal, estimated finish date. |
+| **History** | Month calendar. Tap any day to fix it. |
+| **Settings** | Location, calculation method, reminders, language, sensor test, backup. |
+
+First launch: language, then location, then "do you owe prayers already?" (skippable).
+
+## 1. Rak'ah counter
+
+**Detection:** in sujood your head covers the proximity sensor; when you rise it clears.
+
+```
+CLEAR --covered 0.5s--> SAJDA --clear 1s--> CLEAR   (+1 sajda)
+2 sajdas = 1 rak'ah completed
+```
+
+- The delays stop a hand passing over, or a small head shift, from counting as an extra sajda. The numbers are starting guesses, to be tuned on a real phone.
+- The screen shows the rak'ah you are **in**, so it moves to 2 after the second sajda of rak'ah 1. After the last sajda it shows "final" instead of a number that doesn't exist.
+- Rak'ah targets: 2/4/4/3/4, with a travel switch that makes the 4s into 2s.
+- The screen stays on and dim. No sound or vibration by default.
+- Tapping −1 or +1 sajda corrects a miscount.
+
+**Main risk:** proximity sensors differ a lot. Some only see a few centimetres, and some phones fake the sensor in software. So:
+
+1. Proximity sensor first.
+2. Light sensor if proximity is missing or unreliable, calibrated when the prayer starts. Weak in dark rooms.
+3. Tap anywhere on the screen as the last resort.
+
+A 10-second **sensor test** picks the mode and shows where to place the phone. No camera, ever.
+
+## 2. Daily log and streak
+
+- Status is one of: **on time**, **made up late**, **missed**, **exempt**, or not logged yet.
+- **Unlogged is not missed.** The app asks about it rather than quietly adding debt. A "sort out past days" list handles several at once.
+- "Missed" adds one to qada. Changing it back removes that one.
+- A day starts at Fajr, so Isha prayed after 12 am counts for the right day.
+- **Streak** = days in a row with all five prayed on time. Exempt prayers pause it without breaking it. An unlogged day gets until the end of the next day.
+
+## 3. Qada tracker
+
+- **Starting amount:** enter totals per prayer, or estimate from years/months/days, minus any exempt days. Always editable, and labelled as an estimate.
+- **Owed** = starting amount + missed − made up, kept per prayer.
+- Prayers missed while travelling stay marked as shortened, so you know to make up 2 rak'ahs.
+- "Make up now" opens the counter with the right rak'ah count, then takes one off.
+- **Finish date** comes from your average over the last 30 days. Hidden until there are 7 days of data.
+- Undo on every action, because mis-taps on this number feel bad.
+
+## 4. Prayer times and reminders
+
+- Calculated on the phone with [Adhan](https://github.com/batoulapps/adhan-kotlin) (`adhan2:0.0.7`).
+- **Default method: Jafari**, matching the reference app's audience; other methods are in Settings.
+- Adhan has no Jafari preset, and its Maghrib is plain sunset. We add a thin wrapper with Fajr 16°, Maghrib 4°, Isha 14°. **Verify these angles and the results against a published timetable before release.**
+- When each prayer's time ends (used to ask "did you pray?"): Fajr at sunrise, Dhuhr and Asr at sunset, Maghrib and Isha at religious midnight. These follow the chosen method. Get them checked by someone qualified.
+- Location: approximate, read once, or typed in by city. Stored only on the phone.
+- Two optional reminders per prayer: when it starts, and before it ends if still unlogged.
+- Android 14+ [denies exact alarms by default](https://developer.android.com/about/versions/14/changes/schedule-exact-alarms). Ask only when reminders are turned on; if refused, use approximate alarms. Reschedule after reboot, time change or timezone change.
+
+## Technical design
+
+- Kotlin, Jetpack Compose (Material 3), Room for data, DataStore for settings.
+- minSdk 26, targetSdk 36 ([Play's current minimum for new apps](https://support.google.com/googleplay/android-developer/answer/11926878?hl=en)).
+- One Gradle module, no dependency-injection framework. The app is too small to need more.
+- No internet permission, which makes "your data stays on your phone" provable.
+
+```
+domain/    pure Kotlin, no Android: SajdaDetector, StreakCalculator,
+           QadaLedger, PrayerTimesProvider
+data/      Room, DataStore, backup
+sensor/    proximity, light and tap inputs feeding SajdaDetector
+reminders/ alarms, notifications, boot receiver
+ui/        today, counter, qada, history, settings, onboarding
+```
+
+Two tables:
+
+| Table | Columns |
+|---|---|
+| `prayer_log` | date + prayer (key), status, shortened, logged_at |
+| `qada_entry` | id, prayer, change (+/−), reason (starting / missed / made up / correction), source_date, shortened, created_at |
+
+Owed is always the sum of `qada_entry`, never a separately stored number, so the two can't drift apart.
+
+## Build order
+
+| # | Step | Done when |
+|---|---|---|
+| 1 | **Counter prototype:** project setup, detector, bare counter screen | 10 real prayers in a row counted correctly on your phone |
+| 2 | **Log and streak:** database, Today, History | Log, edit and streak survive an app restart |
+| 3 | **Qada:** setup, ledger, screen, link to counter | Missed → owed → made up → undo all add up |
+| 4 | **Times and reminders** | Times match a published timetable within 2 minutes; reminders survive a reboot |
+| 5 | **Polish:** onboarding, Arabic right-to-left, dark mode, backup | Full run-through in both languages; backup restores on a clean install |
+| 6 | **Release:** icon, privacy policy, signed build | Installable APK, Play-ready bundle |
+
+The counter goes first because it's the only part that might not work. If proximity fails on your phone, we find out before building everything else around it.
+
+## Testing
+
+- **Automated:** detector fed with recorded sensor traces (normal, fast, fidgety, hand passing over); streak and ledger edge cases (after midnight, exempt, travel, edits); prayer times against a timetable; backup round trip.
+- **By hand:** counter accuracy on real phones. An emulator can't tell us this.
+
+## Decided for now, easy to change
+
+- Jafari default, others selectable.
+- Streak needs all five on time. Made-up prayers clear debt but don't rescue a streak.
+- Silent counter.
+- Arabic and English from day one.

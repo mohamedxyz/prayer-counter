@@ -147,11 +147,19 @@ Two tables:
 
 Owed is always the sum of `qada_entry`, never a separately stored number, so the two can't drift apart.
 
+## Builds and downloads
+
+- **GitHub Actions** runs the tests and builds an APK on every push. If tests fail, no APK.
+- **Test builds** install as a separate app, "Prayer Counter Dev", so they never touch your real prayer data. They're signed with a throwaway key kept in the repo.
+- **Real versions** come from a version tag (like `v1.0.0`) and land on the GitHub Releases page, ready to download on a phone.
+- **The real signing key stays out of the repo**, in GitHub's encrypted secrets, with a copy kept somewhere safe by the owner. Android only accepts updates signed with the same key, so losing it means everyone has to uninstall and reinstall.
+- No update check inside the app, since it has no internet permission. Friends get new versions from the Releases page.
+
 ## Build order
 
 | # | Step | Done when |
 |---|---|---|
-| 1 | **Counter prototype:** project setup, detector with all three inputs, sensor test, raw sensor log, bare counter screen | 10 real prayers in a row counted correctly on a Xiaomi phone |
+| 1 | **Counter prototype:** project setup, GitHub builds, detector with all three inputs, sensor test, raw sensor log, bare counter screen | 10 real prayers in a row counted correctly on a Xiaomi phone |
 | 2 | **Log and streak:** database, Today, History | Log, edit and streak survive an app restart |
 | 3 | **Qada:** setup, ledger, screen, link to counter | Missed → owed → made up → undo all add up |
 | 4 | **Times and reminders** | Times match a published timetable within 2 minutes; reminders survive a reboot |
@@ -176,4 +184,5 @@ The counter goes first because it's the only part that might not work. If no sen
 - Green and gold traditional look, with a day circle as home.
 - Digits follow the language, with a switch.
 - Backup file plus weekly automatic copies. Importing replaces everything.
-- Arabic and English from day one.
+- Kotlin and Compose. Arabic and English from day one, no other languages in v1.
+- Claude writes the code, the owner tests each build on a phone. Each build comes with a short list of what to try.

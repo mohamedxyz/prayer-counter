@@ -27,6 +27,8 @@ Reference: [Haqibat Almomen](https://apps.apple.com/us/app/id935681991?l=ar). It
 
 First launch: language, location, calculation method (no default, so it must be picked), then "do you owe prayers already?" (skippable).
 
+**Look:** traditional Islamic. Deep green and gold, geometric patterns on headers and cards, drawn by us so there's no borrowed art. The counter screen drops the patterns: near-black with a gold number, so nothing distracts you.
+
 ## 1. Rak'ah counter
 
 **Detection:** in sujood your head covers the proximity sensor; when you rise it clears.
@@ -39,8 +41,9 @@ CLEAR --covered 0.5s--> SAJDA --clear 1s--> CLEAR   (+1 sajda)
 - The delays stop a hand passing over, or a small head shift, from counting as an extra sajda. The numbers are starting guesses, to be tuned on a real phone.
 - The screen shows the rak'ah you are **in**, so it moves to 2 after the second sajda of rak'ah 1. After the last sajda it shows "final" instead of a number that doesn't exist.
 - Rak'ah targets: 2/4/4/3/4, with a travel switch that makes the 4s into 2s.
-- The screen stays on and dim. No sound or vibration by default.
+- The screen stays on and dim. No sound. One short vibration when you enter the final rak'ah, and nothing before that.
 - Tapping −1 or +1 sajda corrects a miscount.
+- At the end, one tap confirms and logs the prayer. It never logs by itself, in case the sensor miscounted.
 
 **Main risk:** proximity sensors differ a lot. Some only see a few centimetres, and some phones fake the sensor in software. So:
 
@@ -113,7 +116,7 @@ Owed is always the sum of `qada_entry`, never a separately stored number, so the
 | 2 | **Log and streak:** database, Today, History | Log, edit and streak survive an app restart |
 | 3 | **Qada:** setup, ledger, screen, link to counter | Missed → owed → made up → undo all add up |
 | 4 | **Times and reminders** | Times match a published timetable within 2 minutes; reminders survive a reboot |
-| 5 | **Polish:** onboarding, Arabic right-to-left, dark mode, backup | Full run-through in both languages; backup restores on a clean install |
+| 5 | **Polish:** onboarding, Arabic right-to-left, patterns, dark mode, backup | Full run-through in both languages; backup restores on a clean install |
 | 6 | **Share:** icon, signed APK | Installs on friends' phones, and a newer APK updates it without losing data |
 
 The counter goes first because it's the only part that might not work. If proximity fails on your phone, we find out before building everything else around it.
@@ -129,5 +132,7 @@ The counter goes first because it's the only part that might not work. If proxim
 - For friends and family: no Play Store work in v1.
 - One streak per prayer. Made-up prayers clear debt but don't rescue a streak.
 - Unlogged prayers count as missed automatically.
-- Silent counter.
+- Counter vibrates once, entering the final rak'ah. Logging takes one tap to confirm.
+- Old debt can be typed in exactly or estimated.
+- Green and gold traditional look.
 - Arabic and English from day one.

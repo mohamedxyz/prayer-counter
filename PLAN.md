@@ -61,6 +61,8 @@ CLEAR --covered 0.5s--> SAJDA --clear 1s--> CLEAR   (+1 sajda)
 2. Light sensor if proximity is missing or unreliable, calibrated when the prayer starts. Weak in dark rooms.
 3. Tap anywhere on the screen as the last resort.
 
+On many Xiaomi, Redmi and Poco phones the proximity sensor is [software that uses the speaker and microphone](https://www.businesswire.com/news/home/20240116768270/en/Elliptic-Labs-Shipping-on-Xiaomi-POCO-X6-Pro-Smartphone), and it may not respond the same way when the phone is lying on a mat. Those are our main phones, so light and tap modes get built in step 1, not bolted on later.
+
 A 10-second **sensor test** picks the mode and shows where to place the phone. No camera, ever.
 
 ## 2. Daily log and streak
@@ -112,6 +114,14 @@ A 10-second **sensor test** picks the mode and shows where to place the phone. N
 4. Offer "undo import", which restores the safety copy.
 5. Days between the backup and today are **not** marked missed automatically. The app shows them and asks, otherwise an old backup would add weeks of fake debt.
 
+## Phone support
+
+- **Android 8 and up, phones only.** It opens on tablets and foldables but isn't designed for them.
+- **Main phones:** Xiaomi/Redmi/Poco first, then Oppo and Huawei. No iPhone version.
+- **No Google Play Services needed**, since newer Huawei phones don't have them. Location uses Android's own API, with typing a city as the fallback.
+- **These brands can stop background apps.** When reminders are turned on, the app shows short steps for that brand, such as [autostart on Xiaomi](https://dontkillmyapp.com/xiaomi) and no battery restrictions, plus a "test reminder in 1 minute" button.
+- **Nothing important depends on the background.** Missed prayers are worked out when the app opens, and an overdue weekly backup runs then too. At worst, a reminder comes late.
+
 ## Technical design
 
 - Kotlin, Jetpack Compose (Material 3), Room for data, DataStore for settings, WorkManager for weekly backups.
@@ -141,19 +151,19 @@ Owed is always the sum of `qada_entry`, never a separately stored number, so the
 
 | # | Step | Done when |
 |---|---|---|
-| 1 | **Counter prototype:** project setup, detector, bare counter screen | 10 real prayers in a row counted correctly on your phone |
+| 1 | **Counter prototype:** project setup, detector with all three inputs, sensor test, raw sensor log, bare counter screen | 10 real prayers in a row counted correctly on a Xiaomi phone |
 | 2 | **Log and streak:** database, Today, History | Log, edit and streak survive an app restart |
 | 3 | **Qada:** setup, ledger, screen, link to counter | Missed → owed → made up → undo all add up |
 | 4 | **Times and reminders** | Times match a published timetable within 2 minutes; reminders survive a reboot |
 | 5 | **Polish:** onboarding, Arabic right-to-left, patterns, dark mode, export, import, automatic backup | Full run-through in both languages; backup restores on a clean install |
 | 6 | **Share:** icon, signed APK | Installs on friends' phones, and a newer APK updates it without losing data |
 
-The counter goes first because it's the only part that might not work. If proximity fails on your phone, we find out before building everything else around it.
+The counter goes first because it's the only part that might not work. If no sensor mode works on the test phone, we find out before building everything else around it.
 
 ## Testing
 
 - **Automated:** detector fed with recorded sensor traces (normal, fast, fidgety, hand passing over); automatic misses, streak and ledger edge cases (a week away, after midnight, exempt, travel, edits); prayer times against a timetable; backup round trip, damaged and newer-version files, an import that fails halfway, importing an old backup.
-- **By hand:** counter accuracy on real phones. An emulator can't tell us this.
+- **By hand:** counter accuracy on real phones, and reminders left overnight on a Xiaomi and one Oppo or Huawei. An emulator can't tell us this.
 
 ## Decisions
 
